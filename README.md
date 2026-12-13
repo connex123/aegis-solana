@@ -3,6 +3,9 @@
 > Built for the **CoinGecko x Superteam "Long Tail: AI Agents with CoinGecko Data"** hackathon.  
 > **Onchain intelligence & market data powered by CoinGecko.**
 
+- **GitHub Repository:** [`https://github.com/connex123/aegis-solana`](https://github.com/connex123/aegis-solana)
+- **Live Agent API (Fly.io):** [`https://aegis-solana-agent.fly.dev`](https://aegis-solana-agent.fly.dev) ([`/health`](https://aegis-solana-agent.fly.dev/health))
+
 Aegis v2.1 eliminates LLM hallucinations and blind signing in autonomous Solana finance through one unbroken defense pipeline:
 
 ```text
@@ -70,12 +73,21 @@ pnpm --filter web build
 ```
 
 ### 5. Offline Merkle Proof Bundle CLI Verification
-Export any `.aegis-proof.json` from the **Incidents**, **Trade Firewall**, or **Audit Suite** views and run:
+Verify the included 12/12 audit proof bundle (or export any `.aegis-proof.json` from the **Incidents**, **Trade Firewall**, or **Audit Suite** views) and run:
 ```bash
-pnpm verify:proof path/to/prf_xxxxxxxxxxxx.aegis-proof.json
+pnpm verify:proof examples/latest-audit.aegis-proof.json
 ```
 
-### 6. Optional: Bootstrap Real Solana Devnet Squads v4 Multisig + Memo Anchor
+### 6. Deployment (Fly.io + Vercel)
+- **Agent Backend (`apps/agent` on Fly.io):** Containerized via `Dockerfile.agent` + `fly.agent.toml` with persistent `/data/aegis.sqlite` volume and `COINGECKO_PRO_API_KEY`, `JUPITER_API_KEY`, `ANTHROPIC_API_KEY`, and `AEGIS_SIGNER_SECRET_KEY` configured as Fly secrets (`flyctl secrets import --stage`).
+  ```bash
+  flyctl deploy --config fly.agent.toml --app aegis-solana-agent --yes
+  ```
+- **Ops Console (`apps/web` on Vercel):** Import [`connex123/aegis-solana`](https://github.com/connex123/aegis-solana) on Vercel with:
+  - **Root Directory:** `apps/web`
+  - **Environment Variable:** `NEXT_PUBLIC_AGENT_API_URL=https://aegis-solana-agent.fly.dev` (zero API keys in the frontend).
+
+### 7. Optional: Bootstrap Real Solana Devnet Squads v4 Multisig + Memo Anchor
 ```bash
 pnpm --filter agent exec tsx ../../scripts/setup-devnet.ts
 ```
