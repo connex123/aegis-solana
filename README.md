@@ -3,8 +3,9 @@
 > Built for the **CoinGecko x Superteam "Long Tail: AI Agents with CoinGecko Data"** hackathon.  
 > **Onchain intelligence & market data powered by CoinGecko.**
 
-- **GitHub Repository:** [`https://github.com/connex123/aegis-solana`](https://github.com/connex123/aegis-solana)
+- **Live Ops Console (Vercel):** [`https://aegis-solana-inky.vercel.app`](https://aegis-solana-inky.vercel.app)
 - **Live Agent API (Fly.io):** [`https://aegis-solana-agent.fly.dev`](https://aegis-solana-agent.fly.dev) ([`/health`](https://aegis-solana-agent.fly.dev/health))
+- **GitHub Repository:** [`https://github.com/connex123/aegis-solana`](https://github.com/connex123/aegis-solana)
 
 Aegis v2.1 eliminates LLM hallucinations and blind signing in autonomous Solana finance through one unbroken defense pipeline:
 
