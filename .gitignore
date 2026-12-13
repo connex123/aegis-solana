@@ -1,0 +1,14 @@
+node_modules/
+.env
+.env.*
+!.env.example
+dist/
+.next/
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.log
+coverage/
+aegis_v2_master_brief.md
+*.tsbuildinfo

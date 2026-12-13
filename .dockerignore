@@ -1,0 +1,13 @@
+node_modules
+**/node_modules
+.git
+.env
+.env.*
+apps/agent/data
+apps/agent/dist
+apps/web/.next
+aegis_v2_master_brief.md
+*.log
+*.sqlite*
+coverage
+*.tsbuildinfo

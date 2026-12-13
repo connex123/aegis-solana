@@ -1,0 +1,161 @@
+# Aegis v2.1 — Autonomous Solana Treasury Watchtower, Proof Engine & Agent Trade Firewall
+
+> Built for the **CoinGecko x Superteam "Long Tail: AI Agents with CoinGecko Data"** hackathon.  
+> **Onchain intelligence & market data powered by CoinGecko.**
+
+Aegis v2.1 eliminates LLM hallucinations and blind signing in autonomous Solana finance through one unbroken defense pipeline:
+
+```text
+[1. DETECT]                  [2. PROVE]                     [3. VERIFY]                      [4. DEFEND]
+CoinGecko WSS (G5 + G2)  ──▶ SHA-256 Evidence Ledger    ──▶ Agent-to-Agent Trade Firewall ──▶ Squads v4 Treasury Defense
++ /liquidity_events          + Pure-TS Fact Extractor       (aegis-guard-mcp + x402 HTTP)     + Exit-Liquidity TWAP Sizing
++ Wallet /balances & /pnl    + Unit-Aware Citation Gate     + Jupiter v2 /order vs CG Oracle  + Jupiter v2 /build + RPC Sim
++ /insights & /news          + Merkle .aegis-proof.json     + SPL RPC Mint/Freeze + Holders   + Devnet On-Chain Proposal
+```
+
+---
+
+## Core Technical Moats
+
+1. **Zero-Hallucination Deterministic Proof Engine (`apps/agent/src/ledger/`)**:
+   - Every CoinGecko REST, MCP, and WebSocket payload plus Solana RPC & Jupiter response is canonicalized, hashed (`SHA-256`), and persisted in SQLite (`evidence_ledger`).
+   - All numeric math (`exposure_pct`, `runway_months`, `quote_vs_oracle_bps`, `lp_removed_usd_1h`, `top10_holder_pct`, `max_safe_tranche_usd`) executes in pure TypeScript (`factExtractor.ts`).
+   - A post-LLM unit-aware **Citation Gate** (`citationGate.ts`) rejects any prose containing uncited, unit-mismatched, or altered numeric literals, logs a `HALLUCINATION_BLOCKED` diff, retries (max 2), and falls back to a deterministic cited template if needed.
+   - Outputs bundle into an offline-verifiable **`.aegis-proof.json`** (`merkleProof.ts`) signed with Ed25519.
+2. **Autonomous 24/7 Watchtower & Squads v4 Defense (`watchtower/` & `treasury/`)**:
+   - Monitors Solana pools over **at most 2 CoinGecko WebSocket sockets** (`G5` `OnchainPoolStats` + `G2` `OnchainTrade`) with **15-minute idle auto-sleep**, plus `/liquidity_events` for PumpSwap & Meteora DAMM v2 LP rug detection.
+   - Stages `<= 2%` pool-depth TWAP rebalance proposals via `@sqds/multisig` (`vaultTransactionCreate` + `proposalCreate`) + Jupiter `/swap/v2/build` + Solana RPC `simulateTransaction`.
+3. **Agent-to-Agent `x402` + MCP Trade Firewall (`firewall/` & `mcp/`)**:
+   - Exposes `POST /v1/x402/verify-swap` (`$0.005 USDC` challenge / HTTP `402`, plus `X-AEGIS-SANDBOX: true` judge toggle) and standalone stdio MCP server `aegis-guard-mcp`.
+   - Includes a **1-Click Rogue Agent Simulator** demonstrating `402` challenge -> payment -> `<1.5s` signed `BLOCK` -> client-side Ed25519 + Merkle abort.
+4. **1-Click 12-Scenario Adversarial Verification Suite (`audit/`)**:
+   - Verifies quote spoofing, active mint/freeze honeypots, whale concentration, thin pools, PumpSwap/Meteora LP drains, Squads v4 drift & runway staging, `<= 2%` order splitting, `$42.5M` hallucination rejection, HTTP `402` enforcement, and `0/12` uncited numbers.
+
+---
+
+## Quickstart
+
+### 1. Install Dependencies
+```bash
+cd Aegis
+pnpm install
+```
+
+### 2. Configure Environment (Local Only — Never Commit Secrets)
+```bash
+cp apps/agent/.env.example apps/agent/.env
+cp apps/web/.env.example apps/web/.env.local
+```
+Edit `apps/agent/.env` and insert:
+- `COINGECKO_PRO_API_KEY` (Analyst / Pro tier)
+- `ANTHROPIC_API_KEY` (optional `ANTHROPIC_MODEL`, defaults to `claude-sonnet-5-5`)
+- Optional `JUPITER_API_KEY` and `AEGIS_SIGNER_SECRET_KEY`
+
+### 3. Run Agent Runtime + Ops Console
+```bash
+# Terminal 1 — Agent API, WSS Watchtower & Evidence Ledger (:8788)
+pnpm dev:agent
+
+# Terminal 2 — Clean Light-Mode Ops Console UI (:3000)
+pnpm dev:web
+```
+Open `http://localhost:3000` in your browser.
+
+### 4. Run Automated Tests & Typechecks
+```bash
+pnpm --filter agent typecheck
+pnpm --filter agent test
+pnpm --filter web typecheck
+pnpm --filter web build
+```
+
+### 5. Offline Merkle Proof Bundle CLI Verification
+Export any `.aegis-proof.json` from the **Incidents**, **Trade Firewall**, or **Audit Suite** views and run:
+```bash
+pnpm verify:proof path/to/prf_xxxxxxxxxxxx.aegis-proof.json
+```
+
+### 6. Optional: Bootstrap Real Solana Devnet Squads v4 Multisig + Memo Anchor
+```bash
+pnpm --filter agent exec tsx ../../scripts/setup-devnet.ts
+```
+
+---
+
+## Connect External AI Agents via `aegis-guard-mcp`
+
+Add to Claude Desktop (`claude_desktop_config.json`) or Cursor MCP config:
+
+```json
+{
+  "mcpServers": {
+    "aegis-guard": {
+      "command": "pnpm",
+      "args": ["--filter", "agent", "mcp:guard"],
+      "cwd": "/ABSOLUTE/PATH/TO/Aegis"
+    }
+  }
+}
+```
+
+Exposed MCP tools:
+- `verify_solana_swap`: Oracle + Jupiter v2 + SPL authority + concentration + LP drain check returning Ed25519-signed verdict and Merkle proof ID.
+- `inspect_solana_token`: Instant long-tail token risk radar (`0–100` risk score, flags, claims, proof).
+- `verify_proof_bundle`: Offline 5-check cryptographic + zero-hallucination verification of `.aegis-proof.json`.
+
+---
+
+## How CoinGecko API is Used
+
+All CoinGecko access is strictly isolated inside `apps/agent` (zero keys or `pro-api.coingecko.com` calls in `apps/web`):
+
+- **CoinGecko MCP (`@coingecko/coingecko-mcp`)**: `apps/agent/src/coingecko/mcpClient.ts` spawns the local headless Pro MCP server (`COINGECKO_ENVIRONMENT=pro`) for grounded token/context discovery, logging each invocation as `sourceType: "MCP"` in the Glass-Box Provenance Timeline.
+- **WebSocket Streams (`wss://stream.coingecko.com/v1`)**: `wsMonitor.ts` maintains **at most 2 multiplexed sockets** (`OnchainPoolStats` `G5` + `OnchainTrade` `G2`), enforces 10s heartbeat pings + exponential backoff, and automatically sleeps both sockets after **15 minutes of zero active dashboard/audit clients** to conserve shared quota.
+- **Onchain Treasury & Risk Endpoints (`restClient.ts`)**:
+  - `GET /onchain/wallets/{address}/balances?networks=solana`, `/pnl`, `/trades` — live treasury allocation, stablecoin runway, and trade history (`30s` TTL).
+  - `GET /onchain/networks/solana/pools/{pool_address}/liquidity_events?kind=remove` — PumpSwap & Meteora DAMM v2 LP rug detection (`30s` TTL, with DEX guard + `POOL_STATS_DELTA` fallback on unsupported DEXes).
+  - `GET /onchain/pools/megafilter?networks=solana` — pool depth & volume screening (`60s` TTL).
+  - `GET /onchain/simple/networks/solana/token_price/{addresses}` & `GET /simple/price` — live oracle pricing for the Trade Firewall (`15s` TTL).
+  - `GET /onchain/networks/solana/tokens/{address}/top_holders`, `/holders_chart`, `/info` — whale concentration, holder decay, and GT score (`60s`–`5m` TTL).
+  - `GET /insights`, `GET /news`, `GET /coins/top_gainers_losers`, `GET /coins/categories` — qualitative root-cause catalysts for Incident Briefs (`5m` TTL).
+  - `GET /companies/public_treasury/{coin_id}` — public-company crypto reserve benchmarking (`15m` TTL).
+- **Attribution**: Visible `"Onchain intelligence & market data powered by CoinGecko"` rendered in the Ops Console footer, proof payloads, and reports.
+
+---
+
+## How Solana is Used
+
+- **Squads Protocol v4 (`@sqds/multisig`)**: `squadsProposer.ts` derives the vault PDA (`getVaultPda`), builds real `vaultTransactionCreate` and `proposalCreate` instructions at the target `transactionIndex`, and supports Devnet multisig bootstrap (`scripts/setup-devnet.ts`).
+- **Jupiter Swap API V2 (`api.jup.ag/swap/v2`)**: `jupiterClient.ts` queries `/order` to compute effective execution price vs. CoinGecko oracles (`quote_vs_oracle_bps`) and fetches raw instructions from `/build` (with rate pacing for 0.5 RPS keyless limits).
+- **Solana RPC (`@solana/web3.js`)**: `solanaRpc.ts` runs live Mainnet `getParsedAccountInfo` checks for SPL `mintAuthority` and `freezeAuthority`, executes `simulateTransaction` on VersionedTransaction v0 messages for proposal compute/log diffs, and supports Devnet **SPL Memo Program** (`MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr`) anchoring of `.aegis-proof.json` Merkle roots.
+- **`x402` Solana Micropayments & Ed25519 Attestations**: `x402Gate.ts` challenges unpaid firewall requests with HTTP `402` (`$0.005` USDC / `5000` atomic units), while `attestation.ts` & `merkleProof.ts` sign verdicts and proof bundles using Ed25519 keys.
+
+---
+
+## Live Verifiable Solana Devnet Receipts
+
+Every on-chain step below was executed live on Solana Devnet and is independently verifiable on Solana Explorer:
+
+- **Squads v4 Multisig PDA:** [`8mVPYm3RQRrdqGHETrKwvZ9JNpU1UgF2PBocUAEER5cp`](https://explorer.solana.com/address/8mVPYm3RQRrdqGHETrKwvZ9JNpU1UgF2PBocUAEER5cp?cluster=devnet)
+- **Squads v4 Vault PDA (Index 0):** [`C62RZLY4Njzx8iJQjid9qYUDtjQAQawAxR2KEUrq97zV`](https://explorer.solana.com/address/C62RZLY4Njzx8iJQjid9qYUDtjQAQawAxR2KEUrq97zV?cluster=devnet)
+- **Multisig Creation + Genesis Memo Tx:** [`2mrA2uPZ...n5i7SFtK`](https://explorer.solana.com/tx/2mrA2uPZjJerTmz1CkxgtKBoLYUm77RY7nNRifAvxutatLkdiobvUtwAznUpseh5LoGJKw7F2jouaaHDn5i7SFtK?cluster=devnet)
+- **Vault Funding (0.15 SOL) Tx:** [`3sK7KQCS...8SvxGiCQ`](https://explorer.solana.com/tx/3sK7KQCSS6CHnJc1hy5QoveSBEFrKWpqasyp74NaV44Cb4y1crbykiZrhjnE4vdCM6k64hYpNLzgshvk8SvxGiCQ?cluster=devnet)
+- **Squads v4 Vault Transaction & Proposal #1 Tx:** [`5V8k7azX...9Jci8ATW`](https://explorer.solana.com/tx/5V8k7azXJzkLMbDpqtqpFoaMxTQKzqNZjT5f4yxZdoMmRmknNAn5w12qsQuvFJdvfJT2Bk6vMtJsfKBP9Jci8ATW?cluster=devnet)
+- **12/12 Audit Merkle Root (`114ec7ce...964b7f7`) SPL Memo Anchor Tx (`AEGIS_V2_PROOF:prf_4a60be0d9e8b:...`):** [`2RJ9uRwJ...zKUfgzD3K`](https://explorer.solana.com/tx/2RJ9uRwJMQxvmwoEFj3AvzihE1vvy8dwoRbGLRrAnp5g8gfTRYiXFyCQX3tF8wB5VFt8bHWetf6MzzdzKUfgzD3K?cluster=devnet)
+
+---
+
+## 3-Minute Demo Script & Media
+
+- **3-Minute Demo Video:** `[INSERT YOUTUBE / LOOM / X VIDEO URL HERE]`
+- **Screenshots:**
+  1. **Watchtower & Token Radar:** `[INSERT SCREENSHOT 1 PATH / URL]`
+  2. **Incident Brief + CitationPopover + Red-Line Hallucination Diff:** `[INSERT SCREENSHOT 2 PATH / URL]`
+  3. **Trade Firewall Rogue Agent (`402` -> `BLOCK`) & 12-Scenario Audit Scorecard:** `[INSERT SCREENSHOT 3 PATH / URL]`
+
+### Walkthrough Beat Sheet (`0:00–3:00`)
+1. `0:00–0:25` — **Hook**: Autonomous agents hallucinate numbers and blind-sign rugs; Aegis v2.1 enforces mathematical citations + execution defense.
+2. `0:25–1:05` — **Zero-Hallucination Proof Engine**: Open **Incidents** -> click **Run Hallucination Injection Demo ($42.5M)** -> inspect red-lined blocked draft vs. cited brief -> click citation pills (`CitationPopover`) + verify `.aegis-proof.json`.
+3. `1:05–1:50` — **Agent-to-Agent Firewall**: Open **Trade Firewall** -> run **1-Click Rogue Agent Simulator** (`402` -> `x402` -> signed `BLOCK`) -> show `aegis-guard-mcp` tool schema.
+4. `1:50–2:35` — **Squads v4 Defense**: Open **Watchtower** & **Proposals** -> stage a `<= 2%` pool-depth TWAP proposal -> inspect `simulateTransaction` logs and Squads v4 Explorer link.
+5. `2:35–3:00` — **12-Scenario Audit**: Open **Audit Suite** -> click **Run 12-Scenario Adversarial Audit** -> `12/12 PASS`, `0/12 uncited numbers`.

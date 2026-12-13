@@ -1,0 +1,13 @@
+{
+  "name": "aegis-v2",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:agent": "pnpm --filter agent dev",
+    "dev:web": "pnpm --filter web dev",
+    "test": "pnpm --filter agent test",
+    "typecheck": "pnpm -r typecheck",
+    "build": "pnpm -r build",
+    "verify:proof": "pnpm --filter agent exec tsx ../../scripts/verify-proof.ts"
+  }
+}
