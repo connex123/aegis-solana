@@ -176,11 +176,15 @@ export class WatchtowerInvestigator {
           "You are Aegis v2, an autonomous zero-hallucination Solana risk investigator. Every numeric value must carry an exact [[claim:clm_id]] tag.",
         messages: [{ role: "user", content: prompt }],
       });
-      return response.content
+      const text = response.content
         .filter((b) => b.type === "text")
         .map((b) => b.text)
         .join("\n")
         .trim();
+      if (!text) {
+        throw new Error("LLM returned empty text content");
+      }
+      return text;
     };
 
     try {

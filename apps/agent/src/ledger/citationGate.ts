@@ -410,7 +410,11 @@ export async function runCitationGatedGeneration(input: {
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const draft = await input.generateDraft(attempt, previousViolations);
     const validation = validateCitations(draft, input.claims);
-    if (validation.valid) {
+    const isEmpty = !draft.trim();
+    const evadesClaims =
+      input.claims.length > 0 && validation.verifiedCount === 0;
+
+    if (validation.valid && !isEmpty && !evadesClaims) {
       return {
         finalProse: draft,
         attempts: attempt,
@@ -420,22 +424,37 @@ export async function runCitationGatedGeneration(input: {
       };
     }
 
+    const effectiveViolations: CitationViolation[] =
+      validation.violations.length > 0
+        ? validation.violations
+        : [
+            {
+              raw: isEmpty ? "(empty draft)" : "(0 citations)",
+              start: 0,
+              end: Math.min(draft.length, 40),
+              reason: "MISSING_CITATION",
+              attachedClaimId: null,
+              detail:
+                "Draft must contain non-empty prose citing at least one verified claim.",
+            },
+          ];
+
     input.db.insertHallucinationEvent({
       event_id: `hal_${randomBytes(6).toString("hex")}`,
       subject_id: input.subjectId,
       attempt_number: attempt,
       rejected_prose: draft,
-      violations_json: JSON.stringify(validation.violations),
+      violations_json: JSON.stringify(effectiveViolations),
       created_at_utc: new Date().toISOString(),
     });
 
     blockedDrafts.push({
       attemptNumber: attempt,
       rejectedProse: draft,
-      violations: validation.violations,
+      violations: effectiveViolations,
       redlinedTokens: validation.redlinedTokens,
     });
-    previousViolations = validation.violations;
+    previousViolations = effectiveViolations;
   }
 
   const fallbackProse = buildDeterministicBrief(

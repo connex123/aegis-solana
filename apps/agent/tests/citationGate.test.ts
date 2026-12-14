@@ -147,6 +147,28 @@ describe("Zero-Hallucination Citation Gate", () => {
     db.close();
   });
 
+  it("rejects empty or zero-citation LLM drafts and falls back cleanly to cited brief", async () => {
+    const { db, allClaims } = seedClaimsFixture();
+
+    const result = await runCitationGatedGeneration({
+      subjectId: "pool_empty",
+      title: "Incident Brief: Empty Draft Guard",
+      claims: allClaims,
+      db,
+      maxRetries: 2,
+      generateDraft: () => "",
+    });
+
+    expect(result.usedFallback).toBe(true);
+    expect(result.attempts).toBe(3);
+    expect(result.blockedDrafts).toHaveLength(3);
+    expect(result.finalProse.trim().length).toBeGreaterThan(20);
+    expect(result.validation.valid).toBe(true);
+    expect(result.validation.verifiedCount).toBeGreaterThan(0);
+    expect(result.validation.uncitedCount).toBe(0);
+    db.close();
+  });
+
   it("recovers via WatchtowerInvestigator when hallucination is injected on attempt 1", async () => {
     const { db, poolEv, reserveClaim, allClaims } = seedClaimsFixture();
     const signer = createAegisSigner();
