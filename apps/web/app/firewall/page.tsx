@@ -11,6 +11,7 @@ import {
   Zap,
 } from "lucide-react";
 import {
+  AGENT_API_URL,
   runRogueDemo,
   verifySwapX402,
   type RogueDemoResponse,
@@ -19,7 +20,21 @@ import {
 import { ProvenanceTrace } from "@/components/ProvenanceTrace";
 import { ProofVerifierModal } from "@/components/ProofVerifierModal";
 
+const PUBLIC_MCP_URL = AGENT_API_URL.includes("localhost")
+  ? "https://aegis-solana-agent.fly.dev/mcp"
+  : `${AGENT_API_URL}/mcp`;
+
+const HOSTED_CLAUDE_CMD = `claude mcp add --transport http aegis-guard ${PUBLIC_MCP_URL}`;
+
 const MCP_SNIPPET = `{
+  "mcpServers": {
+    "aegis-guard": {
+      "url": "${PUBLIC_MCP_URL}"
+    }
+  }
+}`;
+
+const MCP_STDIO_SNIPPET = `{
   "mcpServers": {
     "aegis-guard": {
       "command": "pnpm",
@@ -334,26 +349,44 @@ export default function FirewallPage() {
 
           <details className="group rounded-lg border border-[#E2E8F0] bg-[#FFFFFF]">
             <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-xs font-semibold text-[#0F172A] hover:bg-[#F8FAFC]">
-              <span>Developer Integration: Connect via MCP</span>
+              <span>Developer Integration: Connect via Hosted or Local MCP</span>
               <ChevronDown className="h-4 w-4 text-[#64748B] transition-transform group-open:rotate-180" />
             </summary>
-            <div className="border-t border-[#E2E8F0] p-4">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs text-[#475569]">
-                  Add <code>aegis-guard-mcp</code> to Claude Desktop or Cursor:
-                </span>
-                <button
-                  type="button"
-                  onClick={copyMcp}
-                  className="inline-flex items-center gap-1 rounded border border-[#E2E8F0] px-2 py-1 text-[11px] font-medium text-[#475569] hover:bg-[#F8FAFC]"
-                >
-                  <Copy className="h-3 w-3" />
-                  {copiedMcp ? "Copied!" : "Copy Config"}
-                </button>
+            <div className="space-y-3 border-t border-[#E2E8F0] p-4">
+              <div>
+                <div className="mb-1 flex items-center justify-between">
+                  <span className="text-xs font-medium text-[#0F172A]">
+                    1-Command Hosted MCP (Zero API Keys Required)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={copyMcp}
+                    className="inline-flex items-center gap-1 rounded border border-[#E2E8F0] px-2 py-1 text-[11px] font-medium text-[#475569] hover:bg-[#F8FAFC]"
+                  >
+                    <Copy className="h-3 w-3" />
+                    {copiedMcp ? "Copied!" : "Copy JSON"}
+                  </button>
+                </div>
+                <pre className="overflow-auto rounded border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 font-mono text-[11px] text-[#0F172A]">
+                  {HOSTED_CLAUDE_CMD}
+                </pre>
               </div>
-              <pre className="overflow-auto rounded border border-[#E2E8F0] bg-[#F8FAFC] p-3 font-mono text-[11px] text-[#0F172A]">
-                {MCP_SNIPPET}
-              </pre>
+              <div>
+                <div className="mb-1 text-[11px] text-[#475569]">
+                  Remote URL Config (<code>{PUBLIC_MCP_URL}</code>):
+                </div>
+                <pre className="overflow-auto rounded border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 font-mono text-[11px] text-[#0F172A]">
+                  {MCP_SNIPPET}
+                </pre>
+              </div>
+              <div>
+                <div className="mb-1 text-[11px] text-[#475569]">
+                  Local Stdio Config:
+                </div>
+                <pre className="overflow-auto rounded border border-[#E2E8F0] bg-[#F8FAFC] p-2.5 font-mono text-[11px] text-[#0F172A]">
+                  {MCP_STDIO_SNIPPET}
+                </pre>
+              </div>
             </div>
           </details>
         </div>

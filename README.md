@@ -4,6 +4,7 @@
 > **Onchain intelligence & market data powered by CoinGecko.**
 
 - **Live Ops Console (Vercel):** [`https://aegis-solana-inky.vercel.app`](https://aegis-solana-inky.vercel.app)
+- **Live Hosted MCP Endpoint:** [`https://aegis-solana-agent.fly.dev/mcp`](https://aegis-solana-agent.fly.dev/mcp)
 - **Live Agent API (Fly.io):** [`https://aegis-solana-agent.fly.dev`](https://aegis-solana-agent.fly.dev) ([`/health`](https://aegis-solana-agent.fly.dev/health))
 - **GitHub Repository:** [`https://github.com/connex123/aegis-solana`](https://github.com/connex123/aegis-solana)
 
@@ -97,6 +98,22 @@ pnpm --filter agent exec tsx ../../scripts/setup-devnet.ts
 
 ## Connect External AI Agents via `aegis-guard-mcp`
 
+### Option A — 1-Command Hosted Streamable HTTP MCP (No Clone or API Keys Needed)
+```bash
+claude mcp add --transport http aegis-guard https://aegis-solana-agent.fly.dev/mcp
+```
+Or add the hosted MCP URL to Cursor / Claude / ChatGPT / agent config:
+```json
+{
+  "mcpServers": {
+    "aegis-guard": {
+      "url": "https://aegis-solana-agent.fly.dev/mcp"
+    }
+  }
+}
+```
+
+### Option B — Local Stdio MCP
 Add to Claude Desktop (`claude_desktop_config.json`) or Cursor MCP config:
 
 ```json

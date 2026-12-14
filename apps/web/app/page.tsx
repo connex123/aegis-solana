@@ -8,18 +8,22 @@ import {
   ArrowRight,
   CheckCircle2,
   ChevronDown,
+  Copy,
   ExternalLink,
   FileSearch,
   Lock,
+  Plug,
   Radio,
   Search,
   Shield,
   ShieldCheck,
   Sliders,
   Sparkles,
+  Terminal,
   XCircle,
 } from "lucide-react";
 import {
+  AGENT_API_URL,
   evaluateWatchtower,
   getPresets,
   getWatchtowerStreamUrl,
@@ -31,6 +35,11 @@ import {
   type TreasuryPolicy,
 } from "@/lib/api";
 import { ProvenanceTrace } from "@/components/ProvenanceTrace";
+
+const PUBLIC_MCP_URL = AGENT_API_URL.includes("localhost")
+  ? "https://aegis-solana-agent.fly.dev/mcp"
+  : `${AGENT_API_URL}/mcp`;
+const PUBLIC_API_BASE = PUBLIC_MCP_URL.replace(/\/mcp$/, "");
 
 const DEVNET_MULTISIG_URL =
   "https://explorer.solana.com/address/8mVPYm3RQRrdqGHETrKwvZ9JNpU1UgF2PBocUAEER5cp?cluster=devnet";
@@ -65,6 +74,10 @@ export default function OverviewPage() {
   const [loadingRadar, setLoadingRadar] = useState(false);
   const [savingPolicy, setSavingPolicy] = useState(false);
   const [policySavedNotice, setPolicySavedNotice] = useState(false);
+  const [mcpTab, setMcpTab] = useState<
+    "claude_code" | "json" | "x402" | "stdio"
+  >("claude_code");
+  const [copiedSnippet, setCopiedSnippet] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -171,13 +184,43 @@ export default function OverviewPage() {
   const selectedToken =
     presets?.presets.tokens.find((t) => t.mint === tokenMintInput) ?? null;
 
+  const mcpSnippets = {
+    claude_code: `claude mcp add --transport http aegis-guard ${PUBLIC_MCP_URL}`,
+    json: `{
+  "mcpServers": {
+    "aegis-guard": {
+      "url": "${PUBLIC_MCP_URL}"
+    }
+  }
+}`,
+    x402: `curl -X POST ${PUBLIC_API_BASE}/v1/x402/verify-swap \\
+  -H "Content-Type: application/json" \\
+  -H "X-AEGIS-SANDBOX: true" \\
+  -d '{"inputMint":"So11111111111111111111111111111111111111112","outputMint":"EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v","amountAtomic":"1000000000"}'`,
+    stdio: `{
+  "mcpServers": {
+    "aegis-guard": {
+      "command": "pnpm",
+      "args": ["--filter", "agent", "mcp:guard"],
+      "cwd": "/path/to/Aegis"
+    }
+  }
+}`,
+  } as const;
+
+  const copyActiveSnippet = async () => {
+    await navigator.clipboard.writeText(mcpSnippets[mcpTab]);
+    setCopiedSnippet(true);
+    setTimeout(() => setCopiedSnippet(false), 1800);
+  };
+
   return (
     <div className="space-y-8">
       {/* 1. Clean Hero Section */}
       <section className="rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] px-6 py-8 sm:px-8">
         <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-[#EEF2FF] px-3 py-1 font-mono text-[11px] font-semibold text-[#3730A3]">
           <Sparkles className="h-3 w-3" />
-          SOLANA AI SAFETY LAYER • POWERED BY COINGECKO
+          SOLANA AI SAFETY LAYER • MCP + X402 • POWERED BY COINGECKO
         </span>
 
         <h1 className="mt-4 max-w-3xl text-2xl font-semibold tracking-tight text-[#0F172A] sm:text-3xl">
@@ -185,18 +228,18 @@ export default function OverviewPage() {
         </h1>
 
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[#475569]">
-          Aegis sits between AI agents and Solana funds. It fact-checks every
-          market number against live CoinGecko data, blocks dangerous swaps
-          before money moves, and stages safe multisig exits without ever
-          holding your keys.
+          Plug Aegis into Claude, ChatGPT, Cursor, or any Solana trading bot in
+          one command. It fact-checks every number against live CoinGecko data,
+          blocks rug pulls before funds move, and never holds your private keys.
         </p>
 
         <div className="mt-6 flex flex-wrap items-center gap-3">
           <a
-            href="#quick-check"
+            href="#plug-in-mcp"
             className="inline-flex items-center gap-1.5 rounded-md bg-[#0F172A] px-4 py-2 text-xs font-medium text-white hover:bg-slate-800"
           >
-            Try Live Safety Check
+            <Plug className="h-3.5 w-3.5" />
+            Plug Into Your Agent (MCP)
             <ArrowRight className="h-3.5 w-3.5" />
           </a>
           <Link
@@ -207,6 +250,127 @@ export default function OverviewPage() {
             Run 12-Test Judge Proof
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
+        </div>
+      </section>
+
+      {/* 1b. Hosted MCP Quickstart Card */}
+      <section
+        id="plug-in-mcp"
+        className="scroll-mt-20 rounded-xl border border-[#E2E8F0] bg-[#FFFFFF] p-6"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="flex items-center gap-2 text-base font-semibold text-[#0F172A]">
+              <Terminal className="h-4 w-4 text-[#3730A3]" />
+              Plug Aegis Into Any AI Agent in 10 Seconds
+            </h2>
+            <p className="mt-1 text-xs text-[#475569]">
+              Works with Claude, ChatGPT, Cursor, Hermes, Grok bots, or custom
+              trading scripts — connect once over Streamable HTTP MCP.
+            </p>
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-mono text-[11px] font-medium text-[#047857]">
+            <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
+            Live Hosted MCP — Zero API Keys Needed
+          </span>
+        </div>
+
+        <div className="mt-5 grid gap-5 lg:grid-cols-12">
+          <div className="space-y-3 lg:col-span-7">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: "claude_code", label: "Claude Code" },
+                    { id: "json", label: "Cursor / Claude / ChatGPT" },
+                    { id: "x402", label: "Bot API (x402)" },
+                    { id: "stdio", label: "Local Stdio" },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setMcpTab(tab.id)}
+                    className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                      mcpTab === tab.id
+                        ? "border-indigo-300 bg-[#EEF2FF] text-[#3730A3]"
+                        : "border-[#E2E8F0] bg-[#F8FAFC] text-[#475569] hover:text-[#0F172A]"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={copyActiveSnippet}
+                className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-[#FFFFFF] px-2.5 py-1 text-xs font-medium text-[#0F172A] hover:bg-[#F8FAFC]"
+              >
+                <Copy className="h-3 w-3 text-[#3730A3]" />
+                {copiedSnippet ? "Copied!" : "Copy"}
+              </button>
+            </div>
+
+            <pre className="overflow-x-auto rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 font-mono text-xs leading-relaxed text-[#0F172A]">
+              {mcpSnippets[mcpTab]}
+            </pre>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B]">
+              <span>
+                Endpoint:{" "}
+                <a
+                  href={PUBLIC_MCP_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-mono text-[#3730A3] hover:underline"
+                >
+                  {PUBLIC_MCP_URL}
+                </a>
+              </span>
+              <a
+                href="#quick-check"
+                className="font-medium text-[#3730A3] hover:underline"
+              >
+                Try tools interactively below &darr;
+              </a>
+            </div>
+          </div>
+
+          <div className="space-y-2.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4 lg:col-span-5">
+            <div className="text-xs font-semibold text-[#0F172A]">
+              3 Safety Tools Your Agent Gains Instantly
+            </div>
+            <div className="space-y-2 text-xs">
+              <div className="rounded-md border border-[#E2E8F0] bg-[#FFFFFF] p-2.5">
+                <div className="font-mono text-[11px] font-semibold text-[#3730A3]">
+                  inspect_solana_token
+                </div>
+                <p className="mt-0.5 text-[11px] text-[#475569]">
+                  Scores any Solana token for rug risk (live price, mint/freeze
+                  authority, top-10 whales, GT Score).
+                </p>
+              </div>
+              <div className="rounded-md border border-[#E2E8F0] bg-[#FFFFFF] p-2.5">
+                <div className="font-mono text-[11px] font-semibold text-[#3730A3]">
+                  verify_solana_swap
+                </div>
+                <p className="mt-0.5 text-[11px] text-[#475569]">
+                  Checks Jupiter v2 vs CoinGecko oracle &amp; token traps &rarr;
+                  Ed25519-signed ALLOW | WARN | BLOCK.
+                </p>
+              </div>
+              <div className="rounded-md border border-[#E2E8F0] bg-[#FFFFFF] p-2.5">
+                <div className="font-mono text-[11px] font-semibold text-[#3730A3]">
+                  verify_proof_bundle
+                </div>
+                <p className="mt-0.5 text-[11px] text-[#475569]">
+                  Offline cryptographic proof check so zero numbers are
+                  hallucinated.
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 

@@ -2,8 +2,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import Fastify, { type FastifyInstance } from "fastify";
 import cors from "@fastify/cors";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { z } from "zod";
 import { loadConfig, type AegisConfig } from "./config.js";
+import { createAegisGuardMcpServer } from "./mcp/aegisGuardServer.js";
 import { AegisDatabase } from "./ledger/db.js";
 import { EvidenceCapture, rowToEvidenceRecord } from "./ledger/evidenceCapture.js";
 import { FactExtractor, type VerifiedClaim } from "./ledger/factExtractor.js";
@@ -208,6 +210,7 @@ export function buildServer(options: BuildServerOptions = {}): {
     coingeckoConfigured: Boolean(config.coingeckoApiKey),
     anthropicConfigured: Boolean(config.anthropicApiKey),
     x402SandboxEnabled: config.x402SandboxEnabled,
+    mcpEndpoint: "/mcp",
     wsQuota: wsMonitor.getQuotaStatus(),
     attribution: "Onchain intelligence & market data powered by CoinGecko",
   }));
@@ -711,6 +714,102 @@ export function buildServer(options: BuildServerOptions = {}): {
         valid: false,
         error: err instanceof Error ? err.message : String(err),
       });
+    }
+  });
+
+  app.get("/mcp", async (req, reply) => {
+    const accept = String(req.headers.accept ?? "");
+    if (accept.includes("text/event-stream")) {
+      return reply.status(405).send({
+        jsonrpc: "2.0",
+        error: {
+          code: -32000,
+          message:
+            "Stateless MCP endpoint: send JSON-RPC POST requests to /mcp",
+        },
+        id: null,
+      });
+    }
+    return {
+      name: "aegis-guard-mcp",
+      version: "2.1.0",
+      transport: "streamable-http",
+      stateless: true,
+      endpoint: "/mcp",
+      tools: [
+        "inspect_solana_token",
+        "verify_solana_swap",
+        "verify_proof_bundle",
+      ],
+      quickstart: {
+        claudeCode:
+          "claude mcp add --transport http aegis-guard https://aegis-solana-agent.fly.dev/mcp",
+      },
+      attribution: "Onchain intelligence & market data powered by CoinGecko",
+    };
+  });
+
+  app.delete("/mcp", async (_req, reply) => {
+    return reply.status(405).send({
+      jsonrpc: "2.0",
+      error: {
+        code: -32000,
+        message: "Stateless MCP endpoint: session termination not needed",
+      },
+      id: null,
+    });
+  });
+
+  app.post("/mcp", async (req, reply) => {
+    wsMonitor.touchActivity();
+    const rawAccept = req.raw.headers.accept;
+    const acceptStr = Array.isArray(rawAccept)
+      ? rawAccept.join(", ")
+      : String(rawAccept ?? "");
+    if (
+      !acceptStr.includes("application/json") ||
+      !acceptStr.includes("text/event-stream")
+    ) {
+      req.raw.headers.accept = "application/json, text/event-stream";
+    }
+
+    reply.hijack();
+    reply.raw.setHeader("Access-Control-Allow-Origin", "*");
+    reply.raw.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+    reply.raw.setHeader(
+      "Access-Control-Allow-Headers",
+      "Content-Type, Accept, Mcp-Session-Id, Last-Event-ID, Authorization",
+    );
+
+    const mcpServer = createAegisGuardMcpServer({ swapVerifier, tokenRadar });
+    const transport = new StreamableHTTPServerTransport({
+      sessionIdGenerator: undefined,
+      enableJsonResponse: true,
+    });
+
+    reply.raw.on("close", () => {
+      void transport.close();
+      void mcpServer.close();
+    });
+
+    try {
+      await mcpServer.connect(transport);
+      await transport.handleRequest(req.raw, reply.raw, req.body);
+    } catch (err) {
+      if (!reply.raw.headersSent) {
+        reply.raw.writeHead(500, { "Content-Type": "application/json" });
+        reply.raw.end(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            error: {
+              code: -32603,
+              message:
+                err instanceof Error ? err.message : "Internal MCP server error",
+            },
+            id: null,
+          }),
+        );
+      }
     }
   });
 
