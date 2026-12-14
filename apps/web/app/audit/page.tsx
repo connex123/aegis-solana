@@ -43,12 +43,12 @@ export default function AuditPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-[#0F172A]">
-            1-Click 12-Scenario Adversarial Verification Scorecard
+            12-Test Live Proof
           </h1>
           <p className="mt-0.5 text-xs text-[#475569]">
-            Live end-to-end verification proving quote spoofing, SPL
-            mint/freeze honeypots, LP drains, Squads v4 staging, x402 gates,
-            Ed25519 Merkle proofs, and 0/12 uncited numbers.
+            Verify every protection in one click — testing fake prices, token
+            traps, liquidity drains, multisig exits, x402 payments, and zero
+            made-up numbers.
           </p>
         </div>
 
@@ -59,7 +59,7 @@ export default function AuditPage() {
           className="inline-flex items-center gap-2 rounded-md bg-[#0F172A] px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
         >
           <Play className="h-3.5 w-3.5" />
-          {running ? "Running 12 Scenarios…" : "Run 12-Scenario Adversarial Audit"}
+          {running ? "Running 12 Tests…" : "Run 12-Test Live Proof"}
         </button>
       </div>
 
@@ -184,9 +184,9 @@ export default function AuditPage() {
         </>
       ) : (
         <div className="rounded-lg border border-dashed border-[#E2E8F0] bg-[#FFFFFF] p-12 text-center text-xs text-[#64748B]">
-          Click &ldquo;Run 12-Scenario Adversarial Audit&rdquo; to execute the
-          full verification harness live and generate a downloadable Merkle
-          proof bundle.
+          Click &ldquo;Run 12-Test Live Proof&rdquo; to execute the full
+          verification harness live and generate a downloadable Merkle proof
+          bundle.
         </div>
       )}
 

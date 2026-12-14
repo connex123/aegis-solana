@@ -15,11 +15,11 @@ import { getHealth, type HealthResponse } from "@/lib/api";
 import { CoinGeckoAttribution } from "./CoinGeckoAttribution";
 
 const NAV_ITEMS = [
-  { href: "/", label: "Watchtower", icon: Activity },
-  { href: "/incidents", label: "Incidents", icon: FileWarning },
-  { href: "/proposals", label: "Proposals", icon: Lock },
-  { href: "/firewall", label: "Trade Firewall", icon: Shield },
-  { href: "/audit", label: "Audit Suite", icon: ShieldCheck },
+  { href: "/", label: "Overview", icon: Activity },
+  { href: "/incidents", label: "Lie Detector", icon: FileWarning },
+  { href: "/firewall", label: "Trade Guard", icon: Shield },
+  { href: "/proposals", label: "Safe Exits", icon: Lock },
+  { href: "/audit", label: "12-Test Proof", icon: ShieldCheck },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -65,7 +65,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   </span>
                 </div>
                 <p className="text-[11px] text-[#64748B]">
-                  Treasury Watchtower &amp; Trade Firewall
+                  AI Safety Layer for Solana
                 </p>
               </div>
             </Link>
@@ -99,20 +99,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 Agent Offline
               </span>
             ) : health ? (
-              <>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-medium text-[#047857]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
-                  WSS {health.wsQuota.activeSockets}/{health.wsQuota.maxSockets}{" "}
-                  • {health.wsQuota.state}
-                </span>
-                <span
-                  title={`Ed25519 Signer Pubkey: ${health.signerPubkey}`}
-                  className="hidden rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 font-mono text-[11px] text-[#475569] sm:inline-block"
-                >
-                  Ed25519: {health.signerPubkey.slice(0, 6)}…
-                  {health.signerPubkey.slice(-4)}
-                </span>
-              </>
+              <span
+                title={`CoinGecko WSS ${health.wsQuota.activeSockets}/${health.wsQuota.maxSockets} (${health.wsQuota.state}) • Ed25519 Signer: ${health.signerPubkey}`}
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 font-medium text-[#047857]"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-[#10B981]" />
+                Live • CoinGecko
+              </span>
             ) : (
               <span className="rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[#64748B]">
                 Connecting…

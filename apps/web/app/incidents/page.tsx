@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { FileWarning, ShieldCheck, Sparkles } from "lucide-react";
+import { ChevronDown, FileWarning, ShieldCheck, Sparkles } from "lucide-react";
 import {
   getIncidentById,
   getIncidents,
@@ -71,11 +71,12 @@ export default function IncidentsPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-[#0F172A]">
-            Cited Incident Briefs &amp; Hallucination Gate
+            AI Lie Detector
           </h1>
           <p className="mt-0.5 text-xs text-[#475569]">
-            Click any indigo citation pill to inspect the underlying SHA-256
-            CoinGecko payload, JSONPath, and UTC timestamp.
+            Watch Aegis catch an AI inventing a fake $42.5M loss, strike it out
+            automatically, and cite every verified number back to live CoinGecko
+            data.
           </p>
         </div>
 
@@ -86,7 +87,7 @@ export default function IncidentsPage() {
             disabled={running}
             className="rounded-md border border-[#E2E8F0] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#0F172A] hover:bg-[#F8FAFC] disabled:opacity-50"
           >
-            Investigate Watch Pool
+            Check Live Pool
           </button>
           <button
             type="button"
@@ -95,9 +96,7 @@ export default function IncidentsPage() {
             className="inline-flex items-center gap-1.5 rounded-md bg-[#0F172A] px-3.5 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
           >
             <Sparkles className="h-3.5 w-3.5" />
-            {running
-              ? "Running Citation Gate…"
-              : "Run Hallucination Injection Demo ($42.5M)"}
+            {running ? "Running Lie Detector…" : "Test Fake $42.5M Claim"}
           </button>
         </div>
       </div>
@@ -248,18 +247,23 @@ export default function IncidentsPage() {
                 />
               )}
 
-              <div className="rounded-lg border border-[#E2E8F0] bg-[#FFFFFF] p-4">
-                <h3 className="mb-2.5 text-xs font-semibold text-[#0F172A]">
-                  Glass-Box Provenance Timeline
-                </h3>
-                <ProvenanceTrace steps={selected.provenance} />
-              </div>
+              <details className="group rounded-lg border border-[#E2E8F0] bg-[#FFFFFF]">
+                <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-xs font-semibold text-[#0F172A] hover:bg-[#F8FAFC]">
+                  <span>
+                    Technical Evidence Log ({selected.provenance.length} steps)
+                  </span>
+                  <ChevronDown className="h-4 w-4 text-[#64748B] transition-transform group-open:rotate-180" />
+                </summary>
+                <div className="border-t border-[#E2E8F0] p-4">
+                  <ProvenanceTrace steps={selected.provenance} />
+                </div>
+              </details>
             </>
           ) : (
             <div className="rounded-lg border border-dashed border-[#E2E8F0] bg-[#FFFFFF] p-10 text-center text-xs text-[#64748B]">
-              Select an Incident Brief or click &ldquo;Run Hallucination
-              Injection Demo&rdquo; above to see the Citation Gate catch and
-              regenerate an uncited number live.
+              Select a report on the left or click &ldquo;Test Fake $42.5M
+              Claim&rdquo; above to watch Aegis catch and strike out an invented
+              AI number live.
             </div>
           )}
         </div>
