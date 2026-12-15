@@ -13,6 +13,14 @@ import { HallucinationDiff } from "@/components/HallucinationDiff";
 import { ProvenanceTrace } from "@/components/ProvenanceTrace";
 import { ProofVerifierModal } from "@/components/ProofVerifierModal";
 
+// Briefs built from injected (synthetic) data must never read as live telemetry,
+// including ones recorded before their titles carried the label.
+function isSyntheticBrief(brief: IncidentBrief): boolean {
+  return (brief.claims ?? []).some(
+    (c) => c.sourceLabel === "ADVERSARIAL_INJECTED",
+  );
+}
+
 export default function IncidentsPage() {
   const [incidents, setIncidents] = useState<IncidentBrief[]>([]);
   const [selected, setSelected] = useState<IncidentBrief | null>(null);
@@ -150,7 +158,14 @@ export default function IncidentsPage() {
                       </span>
                     </div>
                     <div className="mt-1 flex items-center justify-between font-mono text-[10px] text-[#64748B]">
-                      <span>{item.claims.length} claims</span>
+                      <span>
+                        {item.claims.length} claims
+                        {isSyntheticBrief(item) && (
+                          <span className="ml-2 rounded bg-slate-200 px-1 py-0.5 font-semibold text-slate-700">
+                            SYNTHETIC DATA
+                          </span>
+                        )}
+                      </span>
                       {item.hallucinationAttempts > 0 && (
                         <span className="text-[#DC2626]">
                           {item.hallucinationAttempts} hallucination blocked
@@ -177,6 +192,14 @@ export default function IncidentsPage() {
                         {selected.title}
                       </h2>
                     </div>
+                    {isSyntheticBrief(selected) && (
+                      <p className="mt-2 rounded-md border border-slate-300 bg-slate-100 px-2.5 py-1.5 text-xs text-slate-700">
+                        <span className="font-semibold">Synthetic demo data.</span>{" "}
+                        The pool figures in this brief were injected to test the
+                        citation gate. They are not live telemetry for this
+                        address.
+                      </p>
+                    )}
                     <p className="mt-0.5 font-mono text-[11px] text-[#64748B]">
                       {selected.briefId} • {selected.subjectAddress} •{" "}
                       {selected.createdAtUtc}

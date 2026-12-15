@@ -77,6 +77,11 @@ export interface BuildServerOptions {
   solanaRpc?: SolanaRpcService;
 }
 
+const DEFAULT_LIVE_POOL =
+  MAINNET_PRESETS.pools.find((p) => p.dex === "orca")?.poolAddress ??
+  MAINNET_PRESETS.pools[0].poolAddress;
+const SYNTHETIC_DEMO_POOL = MAINNET_PRESETS.pools[0].poolAddress;
+
 export function buildServer(options: BuildServerOptions = {}): {
   app: FastifyInstance;
   services: AegisServices;
@@ -312,8 +317,7 @@ export function buildServer(options: BuildServerOptions = {}): {
 
   app.post("/api/watchtower/inspect-pool", async (req, reply) => {
     const body = (req.body ?? {}) as { poolAddress?: string };
-    const poolAddress =
-      body.poolAddress?.trim() || MAINNET_PRESETS.pools[0].poolAddress;
+    const poolAddress = body.poolAddress?.trim() || DEFAULT_LIVE_POOL;
     wsMonitor.subscribePools([poolAddress]);
     try {
       const res = await lpRugDetector.inspectPoolLiquidity({
@@ -418,8 +422,11 @@ export function buildServer(options: BuildServerOptions = {}): {
       injectHallucination?: boolean;
       useSyntheticDemoPool?: boolean;
     };
+    // Live checks default to a deep, active pool; the synthetic demo keeps its
+    // own small PumpSwap pool so fake figures never sit on SOL/USDC's address.
     const poolAddress =
-      body.poolAddress?.trim() || MAINNET_PRESETS.pools[0].poolAddress;
+      body.poolAddress?.trim() ||
+      (body.useSyntheticDemoPool ? SYNTHETIC_DEMO_POOL : DEFAULT_LIVE_POOL);
     wsMonitor.touchActivity();
 
     try {
