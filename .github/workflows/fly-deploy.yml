@@ -1,0 +1,29 @@
+# Deploys the agent API (apps/agent) to Fly.io.
+# Runs on pushes to main that touch the agent, or manually from the Actions tab.
+# Requires a FLY_API_TOKEN repository secret (a Fly deploy token for aegis-solana-agent).
+name: Deploy agent to Fly.io
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/agent/**"
+      - "Dockerfile.agent"
+      - "fly.agent.toml"
+      - "pnpm-lock.yaml"
+      - "package.json"
+  workflow_dispatch:
+
+concurrency:
+  group: fly-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - run: flyctl deploy --config fly.agent.toml --app aegis-solana-agent --remote-only --yes
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
