@@ -3,6 +3,7 @@
 > Built for the **CoinGecko x Superteam "Long Tail: AI Agents with CoinGecko Data"** hackathon.  
 > **Onchain intelligence & market data powered by CoinGecko.**
 
+- **Demo Video (2m 25s):** [`https://youtu.be/qv6HVbQxaG4`](https://youtu.be/qv6HVbQxaG4)
 - **Live Ops Console (Vercel):** [`https://aegis-solana-inky.vercel.app`](https://aegis-solana-inky.vercel.app)
 - **Live Hosted MCP Endpoint:** [`https://aegis-solana-agent.fly.dev/mcp`](https://aegis-solana-agent.fly.dev/mcp)
 - **Live Agent API (Fly.io):** [`https://aegis-solana-agent.fly.dev`](https://aegis-solana-agent.fly.dev) ([`/health`](https://aegis-solana-agent.fly.dev/health))
@@ -175,17 +176,21 @@ Every on-chain step below was executed live on Solana Devnet and is independentl
 
 ---
 
-## 3-Minute Demo Script & Media
+## Demo Video & Interactive Judge Walkthrough
 
-- **3-Minute Demo Video:** `[INSERT YOUTUBE / LOOM / X VIDEO URL HERE]`
-- **Screenshots:**
-  1. **Watchtower & Token Radar:** `[INSERT SCREENSHOT 1 PATH / URL]`
-  2. **Incident Brief + CitationPopover + Red-Line Hallucination Diff:** `[INSERT SCREENSHOT 2 PATH / URL]`
-  3. **Trade Firewall Rogue Agent (`402` -> `BLOCK`) & 12-Scenario Audit Scorecard:** `[INSERT SCREENSHOT 3 PATH / URL]`
+- **Demo Video (2m 25s):** [`https://youtu.be/qv6HVbQxaG4`](https://youtu.be/qv6HVbQxaG4)
+- **Live Interactive Views:**
+  - **Overview & 1-Command MCP Quickstart:** [`https://aegis-solana-inky.vercel.app/`](https://aegis-solana-inky.vercel.app/)
+  - **AI Lie Detector (`$42.5M` Red-Line Citation Gate):** [`https://aegis-solana-inky.vercel.app/incidents`](https://aegis-solana-inky.vercel.app/incidents)
+  - **Trade Guard (`x402` + MCP Rogue Bot Simulator):** [`https://aegis-solana-inky.vercel.app/firewall`](https://aegis-solana-inky.vercel.app/firewall)
+  - **Safe Exits (Squads v4 `<=2%` TWAP Proposals):** [`https://aegis-solana-inky.vercel.app/proposals`](https://aegis-solana-inky.vercel.app/proposals)
+  - **12-Test Live Adversarial Proof (`12/12`, `0/12` Uncited):** [`https://aegis-solana-inky.vercel.app/audit`](https://aegis-solana-inky.vercel.app/audit)
 
-### Walkthrough Beat Sheet (`0:00–3:00`)
-1. `0:00–0:25` — **Hook**: Autonomous agents hallucinate numbers and blind-sign rugs; Aegis v2.1 enforces mathematical citations + execution defense.
-2. `0:25–1:05` — **Zero-Hallucination Proof Engine**: Open **Incidents** -> click **Run Hallucination Injection Demo ($42.5M)** -> inspect red-lined blocked draft vs. cited brief -> click citation pills (`CitationPopover`) + verify `.aegis-proof.json`.
-3. `1:05–1:50` — **Agent-to-Agent Firewall**: Open **Trade Firewall** -> run **1-Click Rogue Agent Simulator** (`402` -> `x402` -> signed `BLOCK`) -> show `aegis-guard-mcp` tool schema.
-4. `1:50–2:35` — **Squads v4 Defense**: Open **Watchtower** & **Proposals** -> stage a `<= 2%` pool-depth TWAP proposal -> inspect `simulateTransaction` logs and Squads v4 Explorer link.
-5. `2:35–3:00` — **12-Scenario Audit**: Open **Audit Suite** -> click **Run 12-Scenario Adversarial Audit** -> `12/12 PASS`, `0/12 uncited numbers`.
+### Video Chapters (`0:00–2:25`)
+1. `0:00` — **Why Solana AI Agents Need a Safety Layer**: AI hallucinations and blind-signed mint/LP traps.
+2. `0:15` — **Plug Aegis MCP Into Any AI Agent in 10 Seconds**: Live hosted Streamable HTTP MCP (`https://aegis-solana-agent.fly.dev/mcp`) with zero API keys needed.
+3. `0:41` — **Live CoinGecko Token Safety Check (JUP) & WebSocket Stream**: Real-time price, mint authority, Top-10 concentration, GT Score, and `G5`/`G2` ticks.
+4. `1:01` — **AI Lie Detector**: Catches and red-lines a fake `$42.5M` claim and binds every verified figure to a `SHA-256` CoinGecko JSONPath.
+5. `1:23` — **x402 Trade Guard**: Rogue bot hits `HTTP 402` (`$0.005 USDC`), gets an Ed25519-signed `BLOCK` on `+480 bps` quote spoofing, and aborts (`SOL -> USDC` passes `ALLOW`).
+6. `1:51` — **Safe Exits & 12/12 Live Proof**: Non-custodial Squads v4 `<=2%` TWAP chunks, `12/12` attack verification (`0` uncited numbers), and `5/5` Merkle proof check.
+7. `2:16` — **Try Aegis Live & Connect via MCP**: Live URLs and open-source links.
