@@ -355,7 +355,7 @@ export interface TokenRadarResponse {
   mintAddress: string;
   priceUsd: number | null;
   riskScore: number;
-  riskGrade: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  riskGrade: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL" | "UNVERIFIED";
   flags: string[];
   topPoolAddress: string | null;
   poolReserveUsd: number | null;

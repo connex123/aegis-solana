@@ -592,7 +592,10 @@ export class FactExtractor {
     jupiterJsonPath?: string;
     oracleJsonPath?: string;
     subjectId: string;
+    /** Label for the CoinGecko oracle price claim. */
     sourceLabel: SourceLabel;
+    /** Label for Jupiter-derived claims; defaults to sourceLabel. */
+    jupiterSourceLabel?: SourceLabel;
   }): {
     claims: VerifiedClaim[];
     quoteVsOracleBps: number;
@@ -606,6 +609,7 @@ export class FactExtractor {
         : 0;
     const roundedBps = Math.round(quoteVsOracleBps * 100) / 100;
     const absDeviationBps = Math.round(Math.abs(roundedBps) * 100) / 100;
+    const jupiterLabel = input.jupiterSourceLabel ?? input.sourceLabel;
 
     const claims = [
       this.recordClaim({
@@ -624,7 +628,7 @@ export class FactExtractor {
         unit: "PRICE_USD",
         evidenceId: input.jupiterEvidenceId,
         jsonPath: input.jupiterJsonPath ?? "$",
-        sourceLabel: input.sourceLabel,
+        sourceLabel: jupiterLabel,
       }),
       this.recordClaim({
         subjectId: input.subjectId,
@@ -633,7 +637,7 @@ export class FactExtractor {
         unit: "BPS",
         evidenceId: input.jupiterEvidenceId,
         jsonPath: input.jupiterJsonPath ?? "$",
-        sourceLabel: input.sourceLabel,
+        sourceLabel: jupiterLabel,
       }),
     ];
 
@@ -649,7 +653,10 @@ export class FactExtractor {
     infoEvidence?: EvidenceRecord<unknown>;
     rpcEvidence?: EvidenceRecord<unknown>;
     subjectId: string;
+    /** Label for CoinGecko holder / GT score claims. */
     sourceLabel: SourceLabel;
+    /** Label for Solana RPC mint/freeze claims; defaults to sourceLabel. */
+    rpcSourceLabel?: SourceLabel;
   }): {
     claims: VerifiedClaim[];
     top10HolderPct: number | null;
@@ -752,7 +759,7 @@ export class FactExtractor {
             unit: "BOOL",
             evidenceId: input.rpcEvidence.evidenceId,
             jsonPath: mintPick.jsonPath,
-            sourceLabel: input.sourceLabel,
+            sourceLabel: input.rpcSourceLabel ?? input.sourceLabel,
           }),
         );
       }
@@ -774,7 +781,7 @@ export class FactExtractor {
             unit: "BOOL",
             evidenceId: input.rpcEvidence.evidenceId,
             jsonPath: freezePick.jsonPath,
-            sourceLabel: input.sourceLabel,
+            sourceLabel: input.rpcSourceLabel ?? input.sourceLabel,
           }),
         );
       }

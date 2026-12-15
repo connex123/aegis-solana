@@ -243,6 +243,7 @@ export class SwapVerifier {
         oracleJsonPath,
         subjectId,
         sourceLabel: priceSourceLabel,
+        jupiterSourceLabel: ov ? priceSourceLabel : "LIVE_JUPITER",
       });
       claims.push(...dev.claims);
       quoteVsOracleBps = dev.quoteVsOracleBps;
@@ -372,7 +373,8 @@ export class SwapVerifier {
       infoEvidence,
       rpcEvidence,
       subjectId,
-      sourceLabel: ov ? overrideLabel : rpcSourceLabel,
+      sourceLabel: ov ? overrideLabel : "LIVE_COINGECKO",
+      rpcSourceLabel: ov ? overrideLabel : rpcSourceLabel,
     });
     claims.push(...holderAndSec.claims);
 

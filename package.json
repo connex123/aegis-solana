@@ -2,6 +2,7 @@
   "name": "aegis-v2",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@10.25.0",
   "scripts": {
     "dev:agent": "pnpm --filter agent dev",
     "dev:web": "pnpm --filter web dev",

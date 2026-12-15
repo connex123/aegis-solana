@@ -1,3 +1,4 @@
+import { PublicKey } from "@solana/web3.js";
 import type { AegisDatabase } from "../ledger/db.js";
 import type { ProvenanceStep } from "../coingecko/mcpClient.js";
 import type { CoinGeckoRestClient } from "../coingecko/restClient.js";
@@ -15,7 +16,29 @@ import type { SolanaRpcService } from "../firewall/solanaRpc.js";
 import { VERIFIED_REGULATED_STABLECOIN_MINTS } from "../firewall/swapVerifier.js";
 import type { LpRugDetector } from "./lpRugDetector.js";
 
-export type RiskGrade = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+/**
+ * UNVERIFIED means Aegis could not gather enough live data to grade the token.
+ * It is never reported as LOW: a safety check that cannot see must not say "safe".
+ */
+export type RiskGrade = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL" | "UNVERIFIED";
+
+export class InvalidMintAddressError extends Error {
+  constructor(mintAddress: string) {
+    super(
+      `Invalid Solana mint address: "${mintAddress}" is not a base58-encoded 32-byte public key.`,
+    );
+    this.name = "InvalidMintAddressError";
+  }
+}
+
+export function assertValidSolanaAddress(address: string): void {
+  try {
+    const key = new PublicKey(address);
+    if (key.toBase58() !== address) throw new Error("non-canonical");
+  } catch {
+    throw new InvalidMintAddressError(address);
+  }
+}
 
 export interface TokenRadarReport {
   mintAddress: string;
@@ -49,6 +72,8 @@ export class TokenRadar {
     mintAddress: string;
     poolAddress?: string;
   }): Promise<TokenRadarReport> {
+    assertValidSolanaAddress(input.mintAddress);
+    if (input.poolAddress) assertValidSolanaAddress(input.poolAddress);
     const subjectId = `tok_${input.mintAddress.slice(0, 12)}`;
     const provenance: ProvenanceStep[] = [];
     const claims: VerifiedClaim[] = [];
@@ -227,6 +252,7 @@ export class TokenRadar {
       rpcEvidence,
       subjectId,
       sourceLabel: "LIVE_COINGECKO",
+      rpcSourceLabel: "LIVE_SOLANA_RPC",
     });
     claims.push(...secFacts.claims);
 
@@ -300,8 +326,23 @@ export class TokenRadar {
     }
 
     riskScore = Math.min(100, Math.max(0, riskScore));
-    const riskGrade: RiskGrade =
-      riskScore >= 70
+
+    // Fail closed: without the SPL authority check or any CoinGecko data we
+    // cannot tell a safe token from a honeypot, so never report LOW.
+    const authoritiesUnknown =
+      secFacts.mintAuthorityActive === null ||
+      secFacts.freezeAuthorityActive === null;
+    const noCoinGeckoData =
+      priceUsd === null &&
+      secFacts.top10HolderPct === null &&
+      secFacts.gtScore === null;
+    if (authoritiesUnknown) flags.push("MINT_AUTHORITY_CHECK_UNAVAILABLE");
+    if (noCoinGeckoData) flags.push("NO_COINGECKO_MARKET_DATA");
+    const unverified = authoritiesUnknown || noCoinGeckoData;
+
+    const riskGrade: RiskGrade = unverified && riskScore < 45
+      ? "UNVERIFIED"
+      : riskScore >= 70
         ? "CRITICAL"
         : riskScore >= 45
           ? "HIGH"

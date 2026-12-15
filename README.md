@@ -19,6 +19,16 @@ CoinGecko WSS (G5 + G2)  ──▶ SHA-256 Evidence Ledger    ──▶ Agent-to
 + /insights & /news          + Merkle .aegis-proof.json     + SPL RPC Mint/Freeze + Holders   + Devnet On-Chain Proposal
 ```
 
+## Screenshots
+
+| Overview & 1-command MCP setup | Trade Guard: rogue bot blocked |
+|---|---|
+| ![Overview](docs/screenshots/overview.png) | ![Trade Guard](docs/screenshots/trade-guard.png) |
+
+![12-test adversarial proof](docs/screenshots/audit-12-of-12.png)
+
+> Built from scratch during the hackathon (December 2026).
+
 ---
 
 ## Core Technical Moats
@@ -42,9 +52,12 @@ CoinGecko WSS (G5 + G2)  ──▶ SHA-256 Evidence Ledger    ──▶ Agent-to
 ## Quickstart
 
 ### 1. Install Dependencies
+Requires Node.js 24+ and Corepack, which pins pnpm to the version in `package.json` (`pnpm@10.25.0`). Newer pnpm releases reject a dependency of `@coingecko/coingecko-mcp` that is fetched from a URL.
 ```bash
-cd Aegis
-pnpm install
+git clone https://github.com/connex123/aegis-solana.git
+cd aegis-solana
+corepack enable
+pnpm install --frozen-lockfile
 ```
 
 ### 2. Configure Environment (Local Only — Never Commit Secrets)
@@ -123,7 +136,7 @@ Add to Claude Desktop (`claude_desktop_config.json`) or Cursor MCP config:
     "aegis-guard": {
       "command": "pnpm",
       "args": ["--filter", "agent", "mcp:guard"],
-      "cwd": "/ABSOLUTE/PATH/TO/Aegis"
+      "cwd": "/ABSOLUTE/PATH/TO/aegis-solana"
     }
   }
 }
@@ -131,7 +144,7 @@ Add to Claude Desktop (`claude_desktop_config.json`) or Cursor MCP config:
 
 Exposed MCP tools:
 - `verify_solana_swap`: Oracle + Jupiter v2 + SPL authority + concentration + LP drain check returning Ed25519-signed verdict and Merkle proof ID.
-- `inspect_solana_token`: Instant long-tail token risk radar (`0–100` risk score, flags, claims, proof).
+- `inspect_solana_token`: Instant long-tail token risk radar (`0–100` risk score, flags, claims, proof). Fails closed: rejects invalid mint addresses and returns `UNVERIFIED` (never `LOW`) when the SPL authority check or CoinGecko data is unavailable.
 - `verify_proof_bundle`: Offline 5-check cryptographic + zero-hallucination verification of `.aegis-proof.json`.
 
 ---
@@ -150,6 +163,7 @@ All CoinGecko access is strictly isolated inside `apps/agent` (zero keys or `pro
   - `GET /onchain/networks/solana/tokens/{address}/top_holders`, `/holders_chart`, `/info` — whale concentration, holder decay, and GT score (`60s`–`5m` TTL).
   - `GET /insights`, `GET /news`, `GET /coins/top_gainers_losers`, `GET /coins/categories` — qualitative root-cause catalysts for Incident Briefs (`5m` TTL).
   - `GET /companies/public_treasury/{coin_id}` — public-company crypto reserve benchmarking (`15m` TTL).
+- **Source labels**: every claim records where its number came from: `LIVE_COINGECKO` (CoinGecko REST), `LIVE_JUPITER` (Jupiter quote and derived bps deviation), `LIVE_SOLANA_RPC` (SPL mint/freeze authorities), or `ADVERSARIAL_INJECTED` (synthetic data used by the audit suite and the `$42.5M` demo, whose briefs are titled `SYNTHETIC DEMO DATA`).
 - **Attribution**: Visible `"Onchain intelligence & market data powered by CoinGecko"` rendered in the Ops Console footer, proof payloads, and reports.
 
 ---
@@ -159,7 +173,8 @@ All CoinGecko access is strictly isolated inside `apps/agent` (zero keys or `pro
 - **Squads Protocol v4 (`@sqds/multisig`)**: `squadsProposer.ts` derives the vault PDA (`getVaultPda`), builds real `vaultTransactionCreate` and `proposalCreate` instructions at the target `transactionIndex`, and supports Devnet multisig bootstrap (`scripts/setup-devnet.ts`).
 - **Jupiter Swap API V2 (`api.jup.ag/swap/v2`)**: `jupiterClient.ts` queries `/order` to compute effective execution price vs. CoinGecko oracles (`quote_vs_oracle_bps`) and fetches raw instructions from `/build` (with rate pacing for 0.5 RPS keyless limits).
 - **Solana RPC (`@solana/web3.js`)**: `solanaRpc.ts` runs live Mainnet `getParsedAccountInfo` checks for SPL `mintAuthority` and `freezeAuthority`, executes `simulateTransaction` on VersionedTransaction v0 messages for proposal compute/log diffs, and supports Devnet **SPL Memo Program** (`MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr`) anchoring of `.aegis-proof.json` Merkle roots.
-- **`x402` Solana Micropayments & Ed25519 Attestations**: `x402Gate.ts` challenges unpaid firewall requests with HTTP `402` (`$0.005` USDC / `5000` atomic units), while `attestation.ts` & `merkleProof.ts` sign verdicts and proof bundles using Ed25519 keys.
+- **`x402` Solana Micropayments & Ed25519 Attestations**: `x402Gate.ts` challenges unpaid firewall requests with HTTP `402` (`$0.005` USDC / `5000` atomic units on Devnet). A paid request carries an `X-PAYMENT` receipt; the server fetches that transaction from Solana Devnet RPC and only accepts it if it succeeded within the last 15 minutes, moved at least `5000` atomic Devnet USDC from the claimed payer to the Aegis pay-to address, and has not been used before (signatures are recorded in SQLite to block replays). `attestation.ts` & `merkleProof.ts` sign verdicts and proof bundles using Ed25519 keys.
+  - **Judge sandbox:** with `X402_SANDBOX_ENABLED=true`, sending `X-AEGIS-SANDBOX: true` skips payment. Those responses are marked `paymentMode: "SANDBOX"`; the Rogue Bot demo in the console uses this mode.
 
 ---
 

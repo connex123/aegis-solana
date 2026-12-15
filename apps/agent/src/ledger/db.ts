@@ -193,6 +193,12 @@ export class AegisDatabase {
         proof_bundle_id TEXT
       );
 
+      CREATE TABLE IF NOT EXISTS x402_payments (
+        tx_signature TEXT PRIMARY KEY,
+        payer TEXT NOT NULL,
+        used_at_utc TEXT NOT NULL
+      );
+
       CREATE INDEX IF NOT EXISTS idx_claims_subject ON verified_claims(subject_id);
       CREATE INDEX IF NOT EXISTS idx_hallucination_subject ON hallucination_events(subject_id);
       CREATE INDEX IF NOT EXISTS idx_briefs_created ON incident_briefs(created_at_utc DESC);
@@ -408,6 +414,16 @@ export class AegisDatabase {
       `SELECT * FROM audit_runs ORDER BY completed_at_utc DESC LIMIT ?`,
     );
     return stmt.all(limit) as unknown as AuditRunRow[];
+  }
+
+  /** Records an x402 payment tx; returns false if it was already used. */
+  claimX402Payment(txSignature: string, payer: string): boolean {
+    const res = this.db
+      .prepare(
+        `INSERT OR IGNORE INTO x402_payments (tx_signature, payer, used_at_utc) VALUES (?, ?, ?)`,
+      )
+      .run(txSignature, payer, new Date().toISOString());
+    return Number(res.changes) === 1;
   }
 
   close(): void {
