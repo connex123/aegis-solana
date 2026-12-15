@@ -684,10 +684,14 @@ export default function OverviewPage() {
                       ? "border border-emerald-200 bg-emerald-50 text-[#047857]"
                       : radarResult.riskGrade === "MEDIUM"
                         ? "border border-amber-200 bg-amber-50 text-amber-800"
-                        : "border border-red-200 bg-red-50 text-[#DC2626]"
+                        : radarResult.riskGrade === "UNVERIFIED"
+                          ? "border border-slate-300 bg-slate-100 text-slate-700"
+                          : "border border-red-200 bg-red-50 text-[#DC2626]"
                   }`}
                 >
-                  RISK {radarResult.riskScore}/100 ({radarResult.riskGrade})
+                  {radarResult.riskGrade === "UNVERIFIED"
+                    ? "UNVERIFIED: not enough live data"
+                    : `RISK ${radarResult.riskScore}/100 (${radarResult.riskGrade})`}
                 </span>
               </div>
 

@@ -194,15 +194,36 @@ describe("Trade Firewall: SwapVerifier & x402Gate", () => {
       expect(sandbox.paymentMode).toBe("SANDBOX");
     }
 
-    const paid = await verifyX402Gate({
-      paymentHeader: JSON.stringify({
-        txSignature: "5x9aBcDeFgHiJkLmNoPqRsTuVwXyZ1234567890",
-        payer: Keypair.generate().publicKey.toBase58(),
-        amountAtomic: "5000",
-      }),
+    const receiptHeader = JSON.stringify({
+      txSignature: "5x9aBcDeFgHiJkLmNoPqRsTuVwXyZ1234567890",
+      payer: Keypair.generate().publicKey.toBase58(),
+      amountAtomic: "5000",
+    });
+
+    // A receipt alone is never trusted without an on-chain check.
+    const unchecked = await verifyX402Gate({
+      paymentHeader: receiptHeader,
       sandboxEnabled: false,
       payToPubkey: Keypair.generate().publicKey.toBase58(),
       resource: "/v1/x402/verify-swap",
+    });
+    expect(unchecked.authorized).toBe(false);
+
+    const rejected = await verifyX402Gate({
+      paymentHeader: receiptHeader,
+      sandboxEnabled: false,
+      payToPubkey: Keypair.generate().publicKey.toBase58(),
+      resource: "/v1/x402/verify-swap",
+      verifyOnChainTx: async () => ({ ok: false, reason: "transaction not found" }),
+    });
+    expect(rejected.authorized).toBe(false);
+
+    const paid = await verifyX402Gate({
+      paymentHeader: receiptHeader,
+      sandboxEnabled: false,
+      payToPubkey: Keypair.generate().publicKey.toBase58(),
+      resource: "/v1/x402/verify-swap",
+      verifyOnChainTx: async () => ({ ok: true }),
     });
     expect(paid.authorized).toBe(true);
     if (paid.authorized) {

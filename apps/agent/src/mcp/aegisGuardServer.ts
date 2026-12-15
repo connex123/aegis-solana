@@ -17,7 +17,10 @@ import {
 } from "../ledger/merkleProof.js";
 import { CoinGeckoRestClient } from "../coingecko/restClient.js";
 import { LpRugDetector } from "../watchtower/lpRugDetector.js";
-import { TokenRadar } from "../watchtower/tokenRadar.js";
+import {
+  assertValidSolanaAddress,
+  TokenRadar,
+} from "../watchtower/tokenRadar.js";
 import { JupiterClient } from "../firewall/jupiterClient.js";
 import { SolanaRpcService } from "../firewall/solanaRpc.js";
 import { SwapVerifier } from "../firewall/swapVerifier.js";
@@ -140,6 +143,15 @@ export function createAegisGuardMcpServer(deps: AegisGuardDependencies): Server 
 
     try {
       if (name === "verify_solana_swap") {
+        const amount = String(args.amountAtomic ?? "");
+        if (typeof args.inputMint !== "string" || typeof args.outputMint !== "string") {
+          throw new Error("inputMint and outputMint are required strings.");
+        }
+        if (!/^[1-9][0-9]*$/.test(amount)) {
+          throw new Error("amountAtomic must be a positive integer string of atomic units.");
+        }
+        assertValidSolanaAddress(args.inputMint);
+        assertValidSolanaAddress(args.outputMint);
         const res = await deps.swapVerifier.verifySolanaSwap({
           inputMint: String(args.inputMint ?? ""),
           outputMint: String(args.outputMint ?? ""),
@@ -179,8 +191,11 @@ export function createAegisGuardMcpServer(deps: AegisGuardDependencies): Server 
       }
 
       if (name === "inspect_solana_token") {
+        if (typeof args.mintAddress !== "string" || !args.mintAddress.trim()) {
+          throw new Error("mintAddress is required.");
+        }
         const res = await deps.tokenRadar.inspectToken({
-          mintAddress: String(args.mintAddress ?? ""),
+          mintAddress: args.mintAddress.trim(),
           poolAddress:
             typeof args.poolAddress === "string" ? args.poolAddress : undefined,
         });

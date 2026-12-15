@@ -22,7 +22,10 @@ import {
 import { CoinGeckoRestClient } from "./coingecko/restClient.js";
 import { WsMonitor, type WatchtowerTriggerEvent } from "./coingecko/wsMonitor.js";
 import { LpRugDetector } from "./watchtower/lpRugDetector.js";
-import { TokenRadar } from "./watchtower/tokenRadar.js";
+import {
+  InvalidMintAddressError,
+  TokenRadar,
+} from "./watchtower/tokenRadar.js";
 import { WatchtowerInvestigator } from "./watchtower/investigator.js";
 import { JupiterClient } from "./firewall/jupiterClient.js";
 import { SolanaRpcService } from "./firewall/solanaRpc.js";
@@ -32,7 +35,10 @@ import {
   USDC_MINT,
   type SwapVerifyRequest,
 } from "./firewall/swapVerifier.js";
-import { verifyX402Gate } from "./firewall/x402Gate.js";
+import {
+  createOnChainUsdcVerifier,
+  verifyX402Gate,
+} from "./firewall/x402Gate.js";
 import { runRogueAgentSimulation } from "./firewall/rogueAgent.js";
 import {
   PolicyEvaluator,
@@ -337,7 +343,7 @@ export function buildServer(options: BuildServerOptions = {}): {
         poolAddress: body.poolAddress?.trim(),
       });
     } catch (err) {
-      return reply.status(502).send({
+      return reply.status(err instanceof InvalidMintAddressError ? 400 : 502).send({
         error: err instanceof Error ? err.message : String(err),
       });
     }
@@ -419,7 +425,8 @@ export function buildServer(options: BuildServerOptions = {}): {
     try {
       let lpRes;
       const trace: ProvenanceStep[] = [];
-      if (body.useSyntheticDemoPool || !config.coingeckoApiKey) {
+      const synthetic = Boolean(body.useSyntheticDemoPool || !config.coingeckoApiKey);
+      if (synthetic) {
         const demoPoolEv = evidenceCapture.capture({
           sourceType: "INJECTED",
           endpoint: `/onchain/networks/solana/pools/${poolAddress}`,
@@ -470,7 +477,10 @@ export function buildServer(options: BuildServerOptions = {}): {
       const brief = await investigator.investigate({
         subjectId: `inc_${poolAddress.slice(0, 10)}`,
         subjectAddress: poolAddress,
-        title: `Market & Liquidity Investigation (${poolAddress.slice(0, 8)}...)`,
+        // Synthetic pool figures must never pass for live telemetry.
+        title: synthetic
+          ? `SYNTHETIC DEMO DATA: Liquidity Investigation (${poolAddress.slice(0, 8)}...)`
+          : `Market & Liquidity Investigation (${poolAddress.slice(0, 8)}...)`,
         severity: lpRes.alertTriggered ? "CRITICAL" : "INFO",
         claims: lpRes.claims,
         evidenceIds: lpRes.evidenceIds,
@@ -563,6 +573,13 @@ export function buildServer(options: BuildServerOptions = {}): {
     }
   });
 
+  const x402Verifier = createOnChainUsdcVerifier({
+    connection: solanaRpc.getConnection("devnet"),
+    payTo: signer.pubkeyBase58,
+    network: "solana-devnet",
+    claimSignature: (sig, payer) => db.claimX402Payment(sig, payer),
+  });
+
   app.post("/v1/x402/verify-swap", async (req, reply) => {
     const paymentHeader = req.headers["x-payment"] as string | undefined;
     const sandboxHeader = req.headers["x-aegis-sandbox"] as string | undefined;
@@ -574,6 +591,7 @@ export function buildServer(options: BuildServerOptions = {}): {
       payToPubkey: signer.pubkeyBase58,
       network: "solana-devnet",
       resource: "/v1/x402/verify-swap",
+      verifyOnChainTx: x402Verifier,
     });
 
     if (!gate.authorized) {

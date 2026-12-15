@@ -1,4 +1,9 @@
 import { randomBytes } from "node:crypto";
+import type {
+  Connection,
+  ParsedTransactionWithMeta,
+  TokenBalance,
+} from "@solana/web3.js";
 
 export const X402_PRICE_USDC_ATOMIC = "5000"; // $0.005 USDC (6 decimals)
 export const X402_PRICE_USD = 0.005;
@@ -120,7 +125,11 @@ export async function verifyX402Gate(input: {
   payToPubkey: string;
   network?: "solana-devnet" | "solana-mainnet";
   resource: string;
-  verifyOnChainTx?: (receipt: X402PaymentReceipt) => Promise<boolean>;
+  /**
+   * Confirms the receipt against the chain. Without it, real payments are
+   * rejected: the gate never trusts a client-supplied receipt on its own.
+   */
+  verifyOnChainTx?: (receipt: X402PaymentReceipt) => Promise<X402OnChainCheck>;
 }): Promise<X402GateResult> {
   if (
     input.sandboxEnabled &&
@@ -177,16 +186,32 @@ export async function verifyX402Gate(input: {
     };
   }
 
-  if (input.verifyOnChainTx) {
-    const validOnChain = await input.verifyOnChainTx(receipt);
-    if (!validOnChain) {
-      return {
-        authorized: false,
-        statusCode: 402,
-        error: `On-chain USDC payment verification failed for tx ${receipt.txSignature}.`,
-        challenge,
-      };
-    }
+  if (!input.verifyOnChainTx) {
+    return {
+      authorized: false,
+      statusCode: 402,
+      error:
+        "On-chain payment verification is not configured on this server; X-PAYMENT receipts cannot be accepted.",
+      challenge,
+    };
+  }
+
+  let check: X402OnChainCheck;
+  try {
+    check = await input.verifyOnChainTx(receipt);
+  } catch (err) {
+    check = {
+      ok: false,
+      reason: `RPC lookup failed: ${err instanceof Error ? err.message : String(err)}`,
+    };
+  }
+  if (!check.ok) {
+    return {
+      authorized: false,
+      statusCode: 402,
+      error: `On-chain USDC payment verification failed for tx ${receipt.txSignature}: ${check.reason}`,
+      challenge,
+    };
   }
 
   return {
@@ -195,5 +220,108 @@ export async function verifyX402Gate(input: {
     receiptId: `x402_${randomBytes(6).toString("hex")}`,
     txSignature: receipt.txSignature,
     payer: receipt.payer,
+  };
+}
+
+export type X402OnChainCheck = { ok: true } | { ok: false; reason: string };
+
+function ownerMintDelta(
+  tx: ParsedTransactionWithMeta,
+  owner: string,
+  mint: string,
+): bigint {
+  const sum = (rows: TokenBalance[] | null | undefined): bigint =>
+    (rows ?? []).reduce(
+      (acc, b) =>
+        b.owner === owner && b.mint === mint
+          ? acc + BigInt(b.uiTokenAmount.amount)
+          : acc,
+      0n,
+    );
+  return sum(tx.meta?.postTokenBalances) - sum(tx.meta?.preTokenBalances);
+}
+
+/**
+ * Pure check of a fetched transaction against an x402 receipt: the tx must
+ * have succeeded, be recent, move at least minAmountAtomic of the USDC mint
+ * into payTo, and take it out of the claimed payer.
+ */
+export function checkUsdcPaymentTransaction(
+  tx: ParsedTransactionWithMeta | null,
+  opts: {
+    payTo: string;
+    payer: string;
+    usdcMint: string;
+    minAmountAtomic: bigint;
+    maxAgeSec: number;
+    nowSec?: number;
+  },
+): X402OnChainCheck {
+  if (!tx || !tx.meta) {
+    return { ok: false, reason: "transaction not found or not yet confirmed" };
+  }
+  if (tx.meta.err) {
+    return { ok: false, reason: "transaction failed on-chain" };
+  }
+  const nowSec = opts.nowSec ?? Math.floor(Date.now() / 1000);
+  if (typeof tx.blockTime !== "number") {
+    return { ok: false, reason: "transaction has no block time" };
+  }
+  if (nowSec - tx.blockTime > opts.maxAgeSec) {
+    return {
+      ok: false,
+      reason: `transaction is older than ${opts.maxAgeSec}s`,
+    };
+  }
+  const received = ownerMintDelta(tx, opts.payTo, opts.usdcMint);
+  if (received < opts.minAmountAtomic) {
+    return {
+      ok: false,
+      reason: `payTo received ${received} atomic USDC, required >= ${opts.minAmountAtomic}`,
+    };
+  }
+  const sent = -ownerMintDelta(tx, opts.payer, opts.usdcMint);
+  if (sent < opts.minAmountAtomic) {
+    return {
+      ok: false,
+      reason: `claimed payer ${opts.payer} did not send the USDC`,
+    };
+  }
+  return { ok: true };
+}
+
+/**
+ * Builds the verifyOnChainTx callback used by the HTTP gate: fetches the tx
+ * over RPC, checks it, then claims its signature once so a receipt cannot be
+ * replayed.
+ */
+export function createOnChainUsdcVerifier(opts: {
+  connection: Connection;
+  payTo: string;
+  network?: "solana-devnet" | "solana-mainnet";
+  maxAgeSec?: number;
+  claimSignature: (txSignature: string, payer: string) => boolean;
+}): (receipt: X402PaymentReceipt) => Promise<X402OnChainCheck> {
+  const usdcMint =
+    opts.network === "solana-mainnet"
+      ? SOLANA_MAINNET_USDC_MINT
+      : SOLANA_DEVNET_USDC_MINT;
+  return async (receipt) => {
+    const tx = await opts.connection.getParsedTransaction(receipt.txSignature, {
+      commitment: "confirmed",
+      maxSupportedTransactionVersion: 0,
+    });
+    const check = checkUsdcPaymentTransaction(tx, {
+      payTo: opts.payTo,
+      payer: receipt.payer,
+      usdcMint,
+      minAmountAtomic: BigInt(X402_PRICE_USDC_ATOMIC),
+      maxAgeSec: opts.maxAgeSec ?? 15 * 60,
+    });
+    if (!check.ok) return check;
+    if (!opts.claimSignature(receipt.txSignature, receipt.payer)) {
+      return { ok: false, reason: "payment already used (replay rejected)" };
+    }
+    return { ok: true };
   };
 }
