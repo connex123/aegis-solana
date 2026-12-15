@@ -44,7 +44,7 @@ export const MAINNET_PRESETS = {
   ],
   pools: [
     {
-      label: "PumpSwap MOONCAT / SOL (Live Active)",
+      label: "PumpSwap MOONCAT / SOL (synthetic demo target)",
       dex: "pumpswap",
       poolAddress: "AWTq552WpXCJL6N8JyRozKZ2P9o3uNef4XeJooUPf684",
     },

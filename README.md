@@ -1,4 +1,4 @@
-# Aegis v2.1 — Autonomous Solana Treasury Watchtower, Proof Engine & Agent Trade Firewall
+# Aegis: a safety check for AI agents that trade on Solana
 
 > Built for the **CoinGecko x Superteam "Long Tail: AI Agents with CoinGecko Data"** hackathon.  
 > **Onchain intelligence & market data powered by CoinGecko.**
@@ -9,7 +9,34 @@
 - **Live Agent API (Fly.io):** [`https://aegis-solana-agent.fly.dev`](https://aegis-solana-agent.fly.dev) ([`/health`](https://aegis-solana-agent.fly.dev/health))
 - **GitHub Repository:** [`https://github.com/connex123/aegis-solana`](https://github.com/connex123/aegis-solana)
 
-Aegis v2.1 eliminates LLM hallucinations and blind signing in autonomous Solana finance through one unbroken defense pipeline:
+## The problem
+
+An AI trading bot or treasury agent is about to sign a Solana swap. It doesn't know whether the quote is far off market, whether the token's mint authority can still print supply, whether a few wallets hold most of it, or whether liquidity is being pulled. When it writes a report, it can invent numbers that look real.
+
+## What Aegis does
+
+Aegis is a check any agent can call before it acts, through one hosted MCP endpoint or an HTTP API:
+
+- **Before a swap:** it compares the Jupiter quote with CoinGecko's price and checks the token's mint/freeze authority, holder concentration and pool liquidity. It returns a signed `ALLOW`, `WARN` or `BLOCK`.
+- **Before a report goes out:** every number in an AI-written brief must cite the CoinGecko or Solana response it came from. Uncited or altered numbers are struck out and the brief is regenerated.
+- **For a Squads treasury:** when exposure or runway breaks policy, it drafts a Squads v4 proposal that sells in tranches of at most 2% of pool depth. Members still approve and sign.
+
+Each answer comes with an `.aegis-proof.json` bundle that anyone can verify offline.
+
+### Try it in 30 seconds (no keys, no clone)
+
+Add Aegis to Claude Code:
+```bash
+claude mcp add --transport http aegis-guard https://aegis-solana-agent.fly.dev/mcp
+```
+Then ask your agent, for example, "check whether swapping 1 SOL to USDC is safe".
+
+Or call the API directly. The `X-AEGIS-SANDBOX` header skips the $0.005 USDC x402 fee for judges:
+```bash
+curl -s -X POST https://aegis-solana-agent.fly.dev/v1/x402/verify-swap -H 'content-type: application/json' -H 'X-AEGIS-SANDBOX: true' -d '{"inputMint":"So11111111111111111111111111111111111111112","outputMint":"EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v","amountAtomic":"1000000000"}'
+```
+
+### Pipeline
 
 ```text
 [1. DETECT]                  [2. PROVE]                     [3. VERIFY]                      [4. DEFEND]
@@ -25,15 +52,17 @@ CoinGecko WSS (G5 + G2)  ──▶ SHA-256 Evidence Ledger    ──▶ Agent-to
 |---|---|
 | ![Overview](docs/screenshots/overview.png) | ![Trade Guard](docs/screenshots/trade-guard.png) |
 
-![12-test adversarial proof](docs/screenshots/audit-12-of-12.png)
+| Lie Detector: live brief, every number cited | 12-test adversarial proof |
+|---|---|
+| ![Lie Detector](docs/screenshots/lie-detector-live.png) | ![12-test adversarial proof](docs/screenshots/audit-12-of-12.png) |
 
 > Built from scratch during the hackathon (December 2026).
 
 ---
 
-## Core Technical Moats
+## How It Works
 
-1. **Zero-Hallucination Deterministic Proof Engine (`apps/agent/src/ledger/`)**:
+1. **Proof Engine: every number is cited (`apps/agent/src/ledger/`)**:
    - Every CoinGecko REST, MCP, and WebSocket payload plus Solana RPC & Jupiter response is canonicalized, hashed (`SHA-256`), and persisted in SQLite (`evidence_ledger`).
    - All numeric math (`exposure_pct`, `runway_months`, `quote_vs_oracle_bps`, `lp_removed_usd_1h`, `top10_holder_pct`, `max_safe_tranche_usd`) executes in pure TypeScript (`factExtractor.ts`).
    - A post-LLM unit-aware **Citation Gate** (`citationGate.ts`) rejects any prose containing uncited, unit-mismatched, or altered numeric literals, logs a `HALLUCINATION_BLOCKED` diff, retries (max 2), and falls back to a deterministic cited template if needed.
@@ -145,7 +174,7 @@ Add to Claude Desktop (`claude_desktop_config.json`) or Cursor MCP config:
 Exposed MCP tools:
 - `verify_solana_swap`: Oracle + Jupiter v2 + SPL authority + concentration + LP drain check returning Ed25519-signed verdict and Merkle proof ID.
 - `inspect_solana_token`: Instant long-tail token risk radar (`0–100` risk score, flags, claims, proof). Fails closed: rejects invalid mint addresses and returns `UNVERIFIED` (never `LOW`) when the SPL authority check or CoinGecko data is unavailable.
-- `verify_proof_bundle`: Offline 5-check cryptographic + zero-hallucination verification of `.aegis-proof.json`.
+- `verify_proof_bundle`: Offline 5-check verification (evidence hashes, JSONPath citations, Merkle root, Ed25519 signature, no uncited numbers) of `.aegis-proof.json`.
 
 ---
 
